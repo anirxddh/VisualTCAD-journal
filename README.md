@@ -39,17 +39,17 @@ If it helps someone avoid confusion or saves time, that’s a win.
 VISUALTCADJOURNAL/
 │
 ├── SiliconDiode/
-│ ├── 50-50_diffusion_layer/
-│ ├── point_contact_junction/
-│ └── README.md
+│   ├── 50-50_diffusion_layer/
+│   ├── point_contact_junction/
+│   └── README.md
 │
 ├── GermaniumDiode/
-│ ├── 50-50_diffusion_layer/
-│ ├── point_contact_junction/
-│ └── README.md
+│   ├── 50-50_diffusion_layer/
+│   ├── point_contact_junction/
+│   └── README.md
 │
 ├── transistor/
-│ └── README.md
+│   └── README.md
 │
 ├── LICENSE
 └── README.md (You are here!)
@@ -89,7 +89,7 @@ At some point it stops feeling like “simulation” and starts feeling like **y
 
 ## KEY TAKEAWAYS
 
-- Documentation beats memory every single time, specially when you have a memory of a sloth bear and an attention span of goldfish xD.
+- Documentation beats memory every single time, especially when you have a memory of a sloth bear and an attention span of goldfish xD.
 - Understanding always comes from **actually comparing**, not just simulating. 
 - Numbers alone are meaningless unless you question them, why the value occured or was derived.
 
@@ -112,9 +112,9 @@ Also, turns out lab work becomes a lot more interesting when you stop rushing to
 ---
 <br>
 
-## THANK YOU
+## THANK YOU!
 
-A special thanks to my professor Dr. R.K. Lal who taught this subject back in IIIrd Semester, he taught this software.
+A special thanks to my professor Dr. R.K. Lal who taught this subject back in IIIrd Semester, he introduced & taught us to this software.
 
 If you went through this repository, I hope it made things a bit clearer (or at least less confusing :P).
 
