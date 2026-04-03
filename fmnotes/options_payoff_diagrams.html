@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Options Payoff Diagrams</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #09090f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: #2a2a3d;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --accent-call: #00d4aa;
+    --accent-put: #ff6b9d;
+    --accent-short: #ffa94d;
+    --profit: #00e676;
+    --loss: #ff4444;
+    --atm: #c9b8ff;
+    --itm: #00d4aa;
+    --otm: #ff6b9d;
+    --gold: #ffd700;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9999; opacity: 0.4;
+  }
+
+  /* Header */
+  header {
+    padding: 48px 40px 32px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    top: -60px; right: -80px;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(201,184,255,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    color: var(--atm); letter-spacing: 3px;
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(32px, 5vw, 52px);
+    line-height: 1.1; font-weight: 400;
+    background: linear-gradient(135deg, #e8e8f0 0%, #c9b8ff 50%, #00d4aa 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-sub {
+    margin-top: 10px; font-size: 15px; color: var(--muted); font-weight: 300;
+    max-width: 560px; line-height: 1.6;
+  }
+
+  /* Controls */
+  .controls-bar {
+    display: flex; align-items: center; gap: 24px;
+    padding: 20px 40px; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase;
+  }
+  .control-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px; font-weight: 600; color: var(--gold);
+  }
+  input[type=range] {
+    -webkit-appearance: none; width: 160px; height: 4px;
+    background: var(--border); border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    background: var(--gold); border-radius: 50%; cursor: pointer;
+    box-shadow: 0 0 12px rgba(255,215,0,0.4);
+  }
+  .spot-indicator {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+  }
+
+  /* Tab navigation */
+  .tab-nav {
+    display: flex; gap: 4px;
+    padding: 16px 40px; border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    padding: 10px 22px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    font-family: 'Outfit', sans-serif; font-size: 13px; font-weight: 500;
+    border-radius: 8px; cursor: pointer; transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { border-color: var(--atm); color: var(--text); }
+  .tab-btn.active {
+    background: var(--surface2); border-color: var(--atm);
+    color: var(--text); box-shadow: 0 0 16px rgba(201,184,255,0.1);
+  }
+  .tab-btn .dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; margin-right: 8px;
+  }
+
+  /* Main layout */
+  .main { display: grid; grid-template-columns: 1fr 380px; min-height: calc(100vh - 240px); }
+
+  /* Chart area */
+  .chart-area {
+    padding: 32px 40px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .chart-title-row {
+    display: flex; align-items: flex-start; justify-content: space-between;
+  }
+  .chart-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 28px; font-weight: 400; line-height: 1.2;
+  }
+  .strategy-badge {
+    padding: 6px 14px; border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    font-weight: 600; letter-spacing: 1px;
+  }
+
+  /* SVG Chart */
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden;
+    position: relative;
+  }
+  svg.payoff-chart { width: 100%; display: block; }
+
+  /* Zone labels on chart */
+  .zone-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600; text-anchor: middle;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: 1.5px;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px; font-weight: 600;
+  }
+  .stat-value.profit { color: var(--profit); }
+  .stat-value.loss { color: var(--loss); }
+  .stat-value.neutral { color: var(--atm); }
+
+  /* Sidebar */
+  .sidebar { padding: 32px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
+
+  .concept-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px; position: relative; overflow: hidden;
+  }
+  .concept-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+  }
+  .concept-card.itm::before { background: linear-gradient(90deg, var(--itm), transparent); }
+  .concept-card.atm::before { background: linear-gradient(90deg, var(--atm), transparent); }
+  .concept-card.otm::before { background: linear-gradient(90deg, var(--otm), transparent); }
+
+  .concept-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; border-radius: 20px; margin-bottom: 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 2px;
+  }
+  .concept-badge.itm { background: rgba(0,212,170,0.15); color: var(--itm); border: 1px solid rgba(0,212,170,0.3); }
+  .concept-badge.atm { background: rgba(201,184,255,0.15); color: var(--atm); border: 1px solid rgba(201,184,255,0.3); }
+  .concept-badge.otm { background: rgba(255,107,157,0.15); color: var(--otm); border: 1px solid rgba(255,107,157,0.3); }
+
+  .concept-title {
+    font-family: 'DM Serif Display', serif; font-size: 20px; margin-bottom: 8px;
+  }
+  .concept-desc {
+    font-size: 13px; color: var(--muted); line-height: 1.65;
+  }
+  .concept-formula {
+    margin-top: 12px; padding: 10px 14px;
+    background: var(--surface2); border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: var(--text); border-left: 3px solid;
+  }
+  .concept-card.itm .concept-formula { border-color: var(--itm); }
+  .concept-card.atm .concept-formula { border-color: var(--atm); }
+  .concept-card.otm .concept-formula { border-color: var(--otm); }
+
+  .concept-example {
+    margin-top: 10px; font-size: 12px; color: var(--muted); font-style: italic;
+  }
+  .concept-example span { color: var(--text); font-style: normal; font-weight: 500; }
+
+  /* Strategy explanation */
+  .strategy-explainer {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+  }
+  .explainer-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: 2px; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .explainer-body { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .explainer-body strong { color: var(--text); }
+
+  .key-points { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .key-point {
+    display: flex; gap: 10px; align-items: flex-start;
+    font-size: 12px; color: var(--muted); line-height: 1.5;
+  }
+  .key-point .kp-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+  .key-point strong { color: var(--text); }
+
+  /* Current moneyness indicator */
+  .moneyness-bar {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+  }
+  .mb-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px;
+  }
+  .mb-track {
+    height: 8px; background: var(--border); border-radius: 4px;
+    position: relative; overflow: visible; margin-bottom: 20px;
+  }
+  .mb-zones {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; border-radius: 4px; overflow: hidden;
+  }
+  .mb-zone { flex: 1; }
+  .mb-zone.itm-zone { background: rgba(0,212,170,0.3); }
+  .mb-zone.atm-zone { background: rgba(201,184,255,0.5); flex: 0.15; }
+  .mb-zone.otm-zone { background: rgba(255,107,157,0.3); }
+  .mb-cursor {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    width: 16px; height: 16px; background: var(--gold);
+    border-radius: 50%; box-shadow: 0 0 12px rgba(255,215,0,0.6);
+    transition: left 0.15s ease; z-index: 10;
+  }
+  .mb-labels {
+    display: flex; justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  }
+  .mb-lbl.itm { color: var(--itm); }
+  .mb-lbl.atm { color: var(--atm); }
+  .mb-lbl.otm { color: var(--otm); }
+  .mb-state {
+    text-align: center; margin-top: 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;
+  }
+
+  /* Crosshair tooltip */
+  .tooltip {
+    position: absolute; pointer-events: none;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    white-space: nowrap; opacity: 0; transition: opacity 0.1s;
+    z-index: 100;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chart-area, .sidebar { animation: fadeUp 0.4s ease both; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .chart-area { border-right: none; border-bottom: 1px solid var(--border); }
+    .controls-bar { padding: 16px 20px; }
+    .tab-nav { padding: 12px 20px; }
+    .chart-area, .sidebar { padding: 24px 20px; }
+    .stats-row { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-tag">Options Education · Payoff Analysis</div>
+  <h1>Options Payoff Diagrams</h1>
+  <p class="header-sub">Interactive visualisation of Long Call, Long Put, Short Call & Short Put — with ITM, ATM and OTM explained at every price level.</p>
+</header>
+
+<div class="controls-bar">
+  <div class="control-group">
+    <div class="control-label">Strike Price (K)</div>
+    <div class="control-value" id="strike-display">₹500</div>
+    <input type="range" id="strike-range" min="300" max="700" value="500" step="10"/>
+  </div>
+  <div class="control-group">
+    <div class="control-label">Premium Paid/Received</div>
+    <div class="control-value" id="premium-display">₹30</div>
+    <input type="range" id="premium-range" min="5" max="80" value="30" step="5"/>
+  </div>
+  <div class="control-group">
+    <div class="control-label">Current Spot Price</div>
+    <div class="control-value" id="spot-display">₹500</div>
+    <input type="range" id="spot-range" min="300" max="700" value="500" step="5"/>
+    <div class="spot-indicator">
+      <span style="color:var(--gold)">●</span>
+      <span id="spot-moneyness" style="font-size:12px; color:var(--atm)">ATM</span>
+    </div>
+  </div>
+</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" data-tab="long-call">
+    <span class="dot" style="background:var(--accent-call)"></span>Long Call
+  </button>
+  <button class="tab-btn" data-tab="long-put">
+    <span class="dot" style="background:var(--accent-put)"></span>Long Put
+  </button>
+  <button class="tab-btn" data-tab="short-call">
+    <span class="dot" style="background:var(--accent-short)"></span>Short Call
+  </button>
+  <button class="tab-btn" data-tab="short-put">
+    <span class="dot" style="background:#a78bfa"></span>Short Put
+  </button>
+</div>
+
+<div class="main">
+  <div class="chart-area">
+    <div class="chart-title-row">
+      <div>
+        <div id="chart-title" class="chart-title">Long Call</div>
+        <div style="color:var(--muted); font-size:13px; margin-top:4px" id="chart-subtitle">Buy the right to purchase at strike price</div>
+      </div>
+      <div id="strategy-badge" class="strategy-badge" style="background:rgba(0,212,170,0.15); color:var(--accent-call); border:1px solid rgba(0,212,170,0.3)">LONG · CALL</div>
+    </div>
+
+    <div class="chart-wrap" id="chart-wrap">
+      <svg class="payoff-chart" id="payoff-svg" viewBox="0 0 700 380" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Max Profit</div>
+        <div class="stat-value profit" id="stat-max-profit">Unlimited</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Max Loss</div>
+        <div class="stat-value loss" id="stat-max-loss">−₹30</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Breakeven</div>
+        <div class="stat-value neutral" id="stat-breakeven">₹530</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">P&L at Spot</div>
+        <div class="stat-value neutral" id="stat-current-pnl">₹0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <!-- Moneyness tracker -->
+    <div class="moneyness-bar">
+      <div class="mb-title">Current Moneyness</div>
+      <div class="mb-track">
+        <div class="mb-zones">
+          <div class="mb-zone itm-zone" id="mb-itm-zone"></div>
+          <div class="mb-zone atm-zone"></div>
+          <div class="mb-zone otm-zone" id="mb-otm-zone"></div>
+        </div>
+        <div class="mb-cursor" id="mb-cursor"></div>
+      </div>
+      <div class="mb-labels">
+        <span class="mb-lbl itm" id="mb-itm-label">ITM</span>
+        <span class="mb-lbl atm">ATM ← Strike</span>
+        <span class="mb-lbl otm" id="mb-otm-label">OTM</span>
+      </div>
+      <div class="mb-state" id="mb-state" style="color:var(--atm)">AT THE MONEY</div>
+    </div>
+
+    <!-- ITM Card -->
+    <div class="concept-card itm" id="itm-card">
+      <div class="concept-badge itm">● ITM</div>
+      <div class="concept-title">In The Money</div>
+      <div class="concept-desc" id="itm-desc">
+        The option has <strong>intrinsic value</strong> — exercising it right now would be profitable (before accounting for the premium paid).
+      </div>
+      <div class="concept-formula" id="itm-formula">For Call: Spot Price > Strike Price</div>
+      <div class="concept-example" id="itm-example">
+        e.g. Strike = <span>₹500</span>, Spot = <span>₹560</span> → Intrinsic value = <span>₹60</span>
+      </div>
+    </div>
+
+    <!-- ATM Card -->
+    <div class="concept-card atm">
+      <div class="concept-badge atm">◎ ATM</div>
+      <div class="concept-title">At The Money</div>
+      <div class="concept-desc">
+        Spot price is <strong>equal (or very close) to the strike price</strong>. The option has <em>zero intrinsic value</em> but maximum time value. This is where both SMAs cross on a chart — the pivotal moment.
+      </div>
+      <div class="concept-formula" style="border-color:var(--atm)">
+        Spot Price ≈ Strike Price<br>Intrinsic Value = ₹0
+      </div>
+      <div class="concept-example">
+        e.g. Strike = <span>₹500</span>, Spot = <span>₹500</span> → Neither profit nor loss on exercise
+      </div>
+    </div>
+
+    <!-- OTM Card -->
+    <div class="concept-card otm" id="otm-card">
+      <div class="concept-badge otm">○ OTM</div>
+      <div class="concept-title">Out of The Money</div>
+      <div class="concept-desc" id="otm-desc">
+        The option has <strong>no intrinsic value</strong> — exercising it right now would result in a loss. Only time value remains.
+      </div>
+      <div class="concept-formula" id="otm-formula" style="border-color:var(--otm)">For Call: Spot Price &lt; Strike Price</div>
+      <div class="concept-example" id="otm-example">
+        e.g. Strike = <span>₹500</span>, Spot = <span>₹440</span> → No reason to exercise
+      </div>
+    </div>
+
+    <!-- Strategy explainer -->
+    <div class="strategy-explainer">
+      <div class="explainer-title" id="exp-title">Strategy: Long Call</div>
+      <div class="explainer-body" id="exp-body"></div>
+      <div class="key-points" id="key-points"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SVG_W = 700, SVG_H = 380;
+const PAD = { top: 40, right: 30, bottom: 50, left: 70 };
+const PLOT_W = SVG_W - PAD.left - PAD.right;
+const PLOT_H = SVG_H - PAD.top - PAD.bottom;
+
+let state = { tab: 'long-call', strike: 500, premium: 30, spot: 500 };
+
+const strategies = {
+  'long-call': {
+    title: 'Long Call',
+    subtitle: 'Buy the right to purchase at strike price',
+    badge: 'LONG · CALL',
+    badgeStyle: 'background:rgba(0,212,170,0.15); color:#00d4aa; border:1px solid rgba(0,212,170,0.3)',
+    color: '#00d4aa',
+    payoff: (S, K, P) => Math.max(S - K, 0) - P,
+    maxProfit: () => 'Unlimited',
+    maxLoss: (K, P) => `-₹${P}`,
+    breakeven: (K, P) => `₹${K + P}`,
+    itmCondition: (S, K) => S > K,
+    otmCondition: (S, K) => S < K,
+    itm: { desc: 'For a Call, ITM means Spot > Strike. You have the right to BUY at a lower price than market — exercising makes sense.', formula: 'For Call: Spot Price > Strike Price' },
+    otm: { desc: 'For a Call, OTM means Spot < Strike. Why buy at ₹500 when market price is ₹440? Exercise is worthless.', formula: 'For Call: Spot Price < Strike Price' },
+    itm_label: 'ITM (Spot > Strike)', otm_label: 'OTM (Spot < Strike)',
+    explainer: {
+      body: `You <strong>pay a premium</strong> upfront to buy the right (not obligation) to purchase the stock at the strike price on/before expiry. You profit when the stock rises significantly above the breakeven point.`,
+      points: [
+        { icon: '📈', text: '<strong>Bull strategy</strong> — you profit when price rises' },
+        { icon: '💸', text: '<strong>Max loss is the premium paid</strong> — even if stock goes to ₹0' },
+        { icon: '♾️', text: '<strong>Unlimited upside</strong> — profit grows with every rupee above breakeven' },
+        { icon: '⏳', text: '<strong>Time decay hurts</strong> the buyer — option loses value each day' },
+        { icon: '📍', text: 'Breakeven = Strike + Premium' },
+      ]
+    }
+  },
+  'long-put': {
+    title: 'Long Put',
+    subtitle: 'Buy the right to sell at strike price',
+    badge: 'LONG · PUT',
+    badgeStyle: 'background:rgba(255,107,157,0.15); color:#ff6b9d; border:1px solid rgba(255,107,157,0.3)',
+    color: '#ff6b9d',
+    payoff: (S, K, P) => Math.max(K - S, 0) - P,
+    maxProfit: (K, P) => `₹${K - P}`,
+    maxLoss: (K, P) => `-₹${P}`,
+    breakeven: (K, P) => `₹${K - P}`,
+    itmCondition: (S, K) => S < K,
+    otmCondition: (S, K) => S > K,
+    itm: { desc: 'For a Put, ITM means Spot < Strike. You have the right to SELL at a higher price than market — exercising is profitable.', formula: 'For Put: Spot Price < Strike Price' },
+    otm: { desc: 'For a Put, OTM means Spot > Strike. Why sell at ₹500 when you can sell in the market at ₹560? Exercise is worthless.', formula: 'For Put: Spot Price > Strike Price' },
+    itm_label: 'ITM (Spot < Strike)', otm_label: 'OTM (Spot > Strike)',
+    explainer: {
+      body: `You <strong>pay a premium</strong> for the right to sell the stock at the strike price. This is a <strong>bearish strategy</strong> — you profit when the stock falls below the breakeven. Acts as portfolio insurance.`,
+      points: [
+        { icon: '📉', text: '<strong>Bear strategy</strong> — you profit when price falls' },
+        { icon: '🛡️', text: '<strong>Used as insurance</strong> to hedge a long stock position' },
+        { icon: '💸', text: '<strong>Max loss = premium</strong> if stock stays above strike' },
+        { icon: '📊', text: '<strong>Max profit = Strike − Premium</strong> (if stock goes to ₹0)' },
+        { icon: '📍', text: 'Breakeven = Strike − Premium' },
+      ]
+    }
+  },
+  'short-call': {
+    title: 'Short Call',
+    subtitle: 'Sell the obligation to deliver at strike price',
+    badge: 'SHORT · CALL',
+    badgeStyle: 'background:rgba(255,169,77,0.15); color:#ffa94d; border:1px solid rgba(255,169,77,0.3)',
+    color: '#ffa94d',
+    payoff: (S, K, P) => -(Math.max(S - K, 0) - P),
+    maxProfit: (K, P) => `₹${P}`,
+    maxLoss: () => 'Unlimited',
+    breakeven: (K, P) => `₹${K + P}`,
+    itmCondition: (S, K) => S > K,
+    otmCondition: (S, K) => S < K,
+    itm: { desc: 'As a Short Call writer, ITM (Spot > Strike) means the buyer will exercise against you. You must sell the stock below market price — a loss.', formula: 'For Short Call: Spot > Strike → Assignment risk' },
+    otm: { desc: 'As a Short Call writer, OTM (Spot < Strike) means the buyer will NOT exercise. You keep the full premium — maximum profit scenario.', formula: 'For Short Call: Spot < Strike → Premium kept' },
+    itm_label: 'Loss Zone (Spot > Strike)', otm_label: 'Profit Zone (Spot < Strike)',
+    explainer: {
+      body: `You <strong>collect premium upfront</strong> in exchange for the obligation to sell stock at the strike price if called. Risky strategy — you profit only when the stock stays flat or falls.`,
+      points: [
+        { icon: '⚠️', text: '<strong>Bearish/neutral strategy</strong> — needs stock to stay below breakeven' },
+        { icon: '💰', text: '<strong>Max profit = premium collected</strong> — collected immediately' },
+        { icon: '☠️', text: '<strong>Unlimited loss risk</strong> if stock rockets upward' },
+        { icon: '📞', text: '<strong>Assignment risk</strong> — may be forced to deliver shares at below-market price' },
+        { icon: '📍', text: 'Breakeven = Strike + Premium' },
+      ]
+    }
+  },
+  'short-put': {
+    title: 'Short Put',
+    subtitle: 'Sell the obligation to buy at strike price',
+    badge: 'SHORT · PUT',
+    badgeStyle: 'background:rgba(167,139,250,0.15); color:#a78bfa; border:1px solid rgba(167,139,250,0.3)',
+    color: '#a78bfa',
+    payoff: (S, K, P) => -(Math.max(K - S, 0) - P),
+    maxProfit: (K, P) => `₹${P}`,
+    maxLoss: (K, P) => `-₹${K - P}`,
+    breakeven: (K, P) => `₹${K - P}`,
+    itmCondition: (S, K) => S < K,
+    otmCondition: (S, K) => S > K,
+    itm: { desc: 'As a Short Put writer, ITM (Spot < Strike) means you may be assigned and forced to BUY the stock above market price — a loss.', formula: 'For Short Put: Spot < Strike → Assignment risk' },
+    otm: { desc: 'As a Short Put writer, OTM (Spot > Strike) means the buyer will NOT exercise. You keep the premium — maximum profit.', formula: 'For Short Put: Spot > Strike → Premium kept' },
+    itm_label: 'Loss Zone (Spot < Strike)', otm_label: 'Profit Zone (Spot > Strike)',
+    explainer: {
+      body: `You <strong>collect premium</strong> and take on the obligation to BUY stock at the strike price if assigned. A bullish/neutral strategy used when you are willing to own the stock at a discount.`,
+      points: [
+        { icon: '📈', text: '<strong>Bullish/neutral strategy</strong> — profits when stock stays above breakeven' },
+        { icon: '💰', text: '<strong>Max profit = premium collected</strong>' },
+        { icon: '📉', text: '<strong>Significant downside risk</strong> if stock collapses' },
+        { icon: '🛒', text: '<strong>"Get paid to buy"</strong> — many investors use this to acquire stocks at a discount' },
+        { icon: '📍', text: 'Breakeven = Strike − Premium' },
+      ]
+    }
+  }
+};
+
+function svgNS(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function priceToX(p, minP, maxP) {
+  return PAD.left + ((p - minP) / (maxP - minP)) * PLOT_W;
+}
+
+function pnlToY(pnl, minPnl, maxPnl) {
+  return PAD.top + ((maxPnl - pnl) / (maxPnl - minPnl)) * PLOT_H;
+}
+
+function render() {
+  const { tab, strike: K, premium: P, spot: S } = state;
+  const strat = strategies[tab];
+  const svg = document.getElementById('payoff-svg');
+  svg.innerHTML = '';
+
+  const minPrice = Math.max(100, K - 200);
+  const maxPrice = K + 200;
+  const prices = [];
+  for (let p = minPrice; p <= maxPrice; p += 5) prices.push(p);
+
+  const pnls = prices.map(p => strat.payoff(p, K, P));
+  const rawMin = Math.min(...pnls);
+  const rawMax = Math.max(...pnls);
+  const pnlRange = rawMax - rawMin;
+  const minPnl = rawMin - pnlRange * 0.1;
+  const maxPnl = rawMax + pnlRange * 0.15;
+
+  // ── Zone fills ──
+  // Profit zone (above 0)
+  const zeroY = pnlToY(0, minPnl, maxPnl);
+
+  // Build profit/loss area paths
+  let profitPath = '', lossPath = '';
+  let profitPoints = [], lossPoints = [];
+
+  for (let i = 0; i < prices.length; i++) {
+    const x = priceToX(prices[i], minPrice, maxPrice);
+    const y = pnlToY(pnls[i], minPnl, maxPnl);
+    if (pnls[i] >= 0) profitPoints.push([x, y]);
+    else lossPoints.push([x, y]);
+  }
+
+  // Profit fill
+  if (profitPoints.length > 0) {
+    const pts = profitPoints.map(([x,y]) => `${x},${y}`).join(' ');
+    const firstX = profitPoints[0][0], lastX = profitPoints[profitPoints.length-1][0];
+    const area = `M ${firstX},${zeroY} L ${pts} L ${lastX},${zeroY} Z`;
+    const pFill = svgNS('path', {
+      d: area, fill: 'rgba(0,230,118,0.1)', stroke: 'none'
+    });
+    svg.appendChild(pFill);
+  }
+
+  // Loss fill
+  if (lossPoints.length > 0) {
+    const pts = lossPoints.map(([x,y]) => `${x},${y}`).join(' ');
+    const firstX = lossPoints[0][0], lastX = lossPoints[lossPoints.length-1][0];
+    const area = `M ${firstX},${zeroY} L ${pts} L ${lastX},${zeroY} Z`;
+    const lFill = svgNS('path', {
+      d: area, fill: 'rgba(255,68,68,0.1)', stroke: 'none'
+    });
+    svg.appendChild(lFill);
+  }
+
+  // ── Grid lines ──
+  const gridY_count = 6;
+  for (let i = 0; i <= gridY_count; i++) {
+    const pnlVal = minPnl + (maxPnl - minPnl) * (i / gridY_count);
+    const y = pnlToY(pnlVal, minPnl, maxPnl);
+    const line = svgNS('line', {
+      x1: PAD.left, y1: y, x2: PAD.left + PLOT_W, y2: y,
+      stroke: '#2a2a3d', 'stroke-width': '1', 'stroke-dasharray': '4,4'
+    });
+    svg.appendChild(line);
+    const label = svgNS('text', {
+      x: PAD.left - 8, y: y + 4,
+      fill: '#6b6b8a', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '10', 'text-anchor': 'end'
+    });
+    label.textContent = (pnlVal >= 0 ? '+' : '') + Math.round(pnlVal);
+    svg.appendChild(label);
+  }
+
+  // X axis grid and labels
+  const xStep = 50;
+  for (let p = Math.ceil(minPrice / xStep) * xStep; p <= maxPrice; p += xStep) {
+    const x = priceToX(p, minPrice, maxPrice);
+    const vline = svgNS('line', {
+      x1: x, y1: PAD.top, x2: x, y2: PAD.top + PLOT_H,
+      stroke: '#2a2a3d', 'stroke-width': '1', 'stroke-dasharray': '4,4'
+    });
+    svg.appendChild(vline);
+    const xlabel = svgNS('text', {
+      x: x, y: PAD.top + PLOT_H + 18,
+      fill: '#6b6b8a', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '10', 'text-anchor': 'middle'
+    });
+    xlabel.textContent = p;
+    svg.appendChild(xlabel);
+  }
+
+  // ── ITM / ATM / OTM zone labels on chart ──
+  const atmX = priceToX(K, minPrice, maxPrice);
+  const itmX_center = strat.itmCondition(K - 80, K)
+    ? priceToX(K - 80, minPrice, maxPrice)
+    : priceToX(K + 80, minPrice, maxPrice);
+  const otmX_center = !strat.itmCondition(K + 80, K)
+    ? priceToX(K + 80, minPrice, maxPrice)
+    : priceToX(K - 80, minPrice, maxPrice);
+
+  // ITM shading
+  const itmIsLeft = strat.itmCondition(K - 50, K);
+  const itmFillX = itmIsLeft ? PAD.left : atmX;
+  const itmFillW = itmIsLeft ? atmX - PAD.left : (PAD.left + PLOT_W) - atmX;
+  const itmRect = svgNS('rect', {
+    x: itmFillX, y: PAD.top, width: Math.max(0, itmFillW), height: PLOT_H,
+    fill: 'rgba(0,212,170,0.04)', stroke: 'none'
+  });
+  svg.insertBefore(itmRect, svg.firstChild);
+
+  // OTM shading
+  const otmFillX = itmIsLeft ? atmX : PAD.left;
+  const otmFillW = itmIsLeft ? (PAD.left + PLOT_W) - atmX : atmX - PAD.left;
+  const otmRect = svgNS('rect', {
+    x: otmFillX, y: PAD.top, width: Math.max(0, otmFillW), height: PLOT_H,
+    fill: 'rgba(255,107,157,0.04)', stroke: 'none'
+  });
+  svg.insertBefore(otmRect, svg.firstChild);
+
+  // ITM label
+  const itmLabelX = itmIsLeft ? PAD.left + (atmX - PAD.left) * 0.35 : atmX + (PAD.left + PLOT_W - atmX) * 0.65;
+  const itmLbl = svgNS('text', {
+    x: itmLabelX, y: PAD.top + 18,
+    fill: 'rgba(0,212,170,0.6)', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '11', 'text-anchor': 'middle', 'font-weight': '600'
+  });
+  itmLbl.textContent = 'ITM';
+  svg.appendChild(itmLbl);
+
+  // OTM label
+  const otmLabelX = itmIsLeft ? atmX + (PAD.left + PLOT_W - atmX) * 0.35 : PAD.left + (atmX - PAD.left) * 0.65;
+  const otmLbl = svgNS('text', {
+    x: otmLabelX, y: PAD.top + 18,
+    fill: 'rgba(255,107,157,0.6)', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '11', 'text-anchor': 'middle', 'font-weight': '600'
+  });
+  otmLbl.textContent = 'OTM';
+  svg.appendChild(otmLbl);
+
+  // ── Zero line ──
+  const zeroLine = svgNS('line', {
+    x1: PAD.left, y1: zeroY, x2: PAD.left + PLOT_W, y2: zeroY,
+    stroke: '#444460', 'stroke-width': '1.5'
+  });
+  svg.appendChild(zeroLine);
+  const zeroLabel = svgNS('text', {
+    x: PAD.left - 8, y: zeroY + 4,
+    fill: '#888899', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '10', 'text-anchor': 'end'
+  });
+  zeroLabel.textContent = '0';
+  svg.appendChild(zeroLabel);
+
+  // ── Strike line ──
+  const strikeLine = svgNS('line', {
+    x1: atmX, y1: PAD.top, x2: atmX, y2: PAD.top + PLOT_H,
+    stroke: '#c9b8ff', 'stroke-width': '1.5', 'stroke-dasharray': '6,3'
+  });
+  svg.appendChild(strikeLine);
+  const strikeLabel = svgNS('text', {
+    x: atmX, y: PAD.top + PLOT_H + 34,
+    fill: '#c9b8ff', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '10', 'text-anchor': 'middle'
+  });
+  strikeLabel.textContent = `K=₹${K}`;
+  svg.appendChild(strikeLabel);
+
+  // ATM label above strike
+  const atmLabel = svgNS('text', {
+    x: atmX, y: PAD.top - 6,
+    fill: '#c9b8ff', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '10', 'text-anchor': 'middle', 'font-weight': '600'
+  });
+  atmLabel.textContent = 'ATM';
+  svg.appendChild(atmLabel);
+
+  // ── Breakeven line ──
+  const bePnl = 0;
+  const bePrice = tab === 'long-call' || tab === 'short-call' ? K + P : K - P;
+  if (bePrice >= minPrice && bePrice <= maxPrice) {
+    const beX = priceToX(bePrice, minPrice, maxPrice);
+    const beLine = svgNS('line', {
+      x1: beX, y1: PAD.top, x2: beX, y2: PAD.top + PLOT_H,
+      stroke: strat.color, 'stroke-width': '1', 'stroke-dasharray': '3,3', opacity: '0.6'
+    });
+    svg.appendChild(beLine);
+    const beLabel = svgNS('text', {
+      x: beX + 4, y: PAD.top + 14,
+      fill: strat.color, 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '9', opacity: '0.9'
+    });
+    beLabel.textContent = `BE ₹${bePrice}`;
+    svg.appendChild(beLabel);
+  }
+
+  // ── Main payoff line ──
+  const pathPoints = prices.map(p => {
+    const x = priceToX(p, minPrice, maxPrice);
+    const y = pnlToY(strat.payoff(p, K, P), minPnl, maxPnl);
+    return `${x},${y}`;
+  });
+  const pathD = 'M ' + pathPoints.join(' L ');
+  const mainPath = svgNS('path', {
+    d: pathD, fill: 'none',
+    stroke: strat.color, 'stroke-width': '2.5',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+  });
+  // Glow
+  const glowPath = svgNS('path', {
+    d: pathD, fill: 'none',
+    stroke: strat.color, 'stroke-width': '8', opacity: '0.15',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+  });
+  svg.appendChild(glowPath);
+  svg.appendChild(mainPath);
+
+  // ── Spot price marker ──
+  if (S >= minPrice && S <= maxPrice) {
+    const sx = priceToX(S, minPrice, maxPrice);
+    const spnl = strat.payoff(S, K, P);
+    const sy = pnlToY(spnl, minPnl, maxPnl);
+
+    const spotLine = svgNS('line', {
+      x1: sx, y1: PAD.top, x2: sx, y2: PAD.top + PLOT_H,
+      stroke: '#ffd700', 'stroke-width': '1.5', 'stroke-dasharray': '4,3', opacity: '0.8'
+    });
+    svg.appendChild(spotLine);
+
+    // Dot at intersection
+    const dot = svgNS('circle', {
+      cx: sx, cy: sy, r: '6',
+      fill: '#ffd700', stroke: '#09090f', 'stroke-width': '2'
+    });
+    const dotGlow = svgNS('circle', {
+      cx: sx, cy: sy, r: '12',
+      fill: '#ffd700', opacity: '0.2'
+    });
+    svg.appendChild(dotGlow);
+    svg.appendChild(dot);
+
+    // Spot P&L callout
+    const boxX = sx + 10 > PAD.left + PLOT_W - 80 ? sx - 90 : sx + 10;
+    const boxY = sy - 28 < PAD.top ? sy + 8 : sy - 28;
+    const boxBg = svgNS('rect', {
+      x: boxX, y: boxY, width: 80, height: 22,
+      fill: '#1a1a26', rx: '4', stroke: '#2a2a3d', 'stroke-width': '1'
+    });
+    svg.appendChild(boxBg);
+    const boxText = svgNS('text', {
+      x: boxX + 40, y: boxY + 14,
+      fill: spnl >= 0 ? '#00e676' : '#ff4444',
+      'font-family': 'JetBrains Mono, monospace',
+      'font-size': '11', 'text-anchor': 'middle', 'font-weight': '600'
+    });
+    boxText.textContent = `P&L: ${spnl >= 0 ? '+' : ''}₹${Math.round(spnl)}`;
+    svg.appendChild(boxText);
+
+    // Spot label at bottom
+    const spotLabel = svgNS('text', {
+      x: sx, y: PAD.top + PLOT_H + 44,
+      fill: '#ffd700', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '9', 'text-anchor': 'middle'
+    });
+    spotLabel.textContent = `S=₹${S}`;
+    svg.appendChild(spotLabel);
+  }
+
+  // ── Axis labels ──
+  const yAxisLabel = svgNS('text', {
+    x: 15, y: PAD.top + PLOT_H / 2,
+    fill: '#6b6b8a', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '11', 'text-anchor': 'middle',
+    transform: `rotate(-90, 15, ${PAD.top + PLOT_H / 2})`
+  });
+  yAxisLabel.textContent = 'Profit / Loss (₹)';
+  svg.appendChild(yAxisLabel);
+
+  const xAxisLabel = svgNS('text', {
+    x: PAD.left + PLOT_W / 2, y: SVG_H - 4,
+    fill: '#6b6b8a', 'font-family': 'JetBrains Mono, monospace',
+    'font-size': '11', 'text-anchor': 'middle'
+  });
+  xAxisLabel.textContent = 'Stock Price at Expiry (₹)';
+  svg.appendChild(xAxisLabel);
+
+  // ── Profit / Loss zone text ──
+  const profitZoneY = Math.max(PAD.top + 30, zeroY - 20);
+  const lossZoneY = Math.min(PAD.top + PLOT_H - 10, zeroY + 20);
+  if (profitZoneY > PAD.top + 20) {
+    const pzLabel = svgNS('text', {
+      x: PAD.left + PLOT_W - 8, y: profitZoneY,
+      fill: 'rgba(0,230,118,0.5)', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '10', 'text-anchor': 'end'
+    });
+    pzLabel.textContent = '▲ PROFIT';
+    svg.appendChild(pzLabel);
+  }
+  if (lossZoneY < PAD.top + PLOT_H - 5) {
+    const lzLabel = svgNS('text', {
+      x: PAD.left + PLOT_W - 8, y: lossZoneY,
+      fill: 'rgba(255,68,68,0.5)', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': '10', 'text-anchor': 'end'
+    });
+    lzLabel.textContent = '▼ LOSS';
+    svg.appendChild(lzLabel);
+  }
+
+  updateUI();
+}
+
+function updateUI() {
+  const { tab, strike: K, premium: P, spot: S } = state;
+  const strat = strategies[tab];
+
+  // Title
+  document.getElementById('chart-title').textContent = strat.title;
+  document.getElementById('chart-subtitle').textContent = strat.subtitle;
+  const badge = document.getElementById('strategy-badge');
+  badge.textContent = strat.badge;
+  badge.style.cssText = strat.badgeStyle;
+
+  // Stats
+  document.getElementById('stat-max-profit').textContent = typeof strat.maxProfit === 'function' ? strat.maxProfit(K, P) : strat.maxProfit;
+  document.getElementById('stat-max-loss').textContent = strat.maxLoss(K, P);
+  document.getElementById('stat-breakeven').textContent = strat.breakeven(K, P);
+  const currentPnl = strat.payoff(S, K, P);
+  const pnlEl = document.getElementById('stat-current-pnl');
+  pnlEl.textContent = `${currentPnl >= 0 ? '+' : ''}₹${Math.round(currentPnl)}`;
+  pnlEl.className = 'stat-value ' + (currentPnl > 0 ? 'profit' : currentPnl < 0 ? 'loss' : 'neutral');
+
+  // Moneyness bar
+  const minP = Math.max(100, K - 200), maxP = K + 200;
+  const pct = (S - minP) / (maxP - minP);
+  document.getElementById('mb-cursor').style.left = `${Math.max(2, Math.min(98, pct * 100))}%`;
+
+  const isItm = strat.itmCondition(S, K);
+  const isAtm = Math.abs(S - K) < 5;
+  let moneynessText, moneynessColor;
+  if (isAtm) { moneynessText = 'AT THE MONEY'; moneynessColor = 'var(--atm)'; }
+  else if (isItm) { moneynessText = 'IN THE MONEY'; moneynessColor = 'var(--itm)'; }
+  else { moneynessText = 'OUT OF THE MONEY'; moneynessColor = 'var(--otm)'; }
+  const mbState = document.getElementById('mb-state');
+  mbState.textContent = moneynessText;
+  mbState.style.color = moneynessColor;
+
+  // Swap ITM/OTM zones for call vs put
+  const itmIsLeft = strat.itmCondition(K - 50, K);
+  const itmZone = document.getElementById('mb-itm-zone');
+  const otmZone = document.getElementById('mb-otm-zone');
+  const mbItmLabel = document.getElementById('mb-itm-label');
+  const mbOtmLabel = document.getElementById('mb-otm-label');
+  if (itmIsLeft) {
+    itmZone.style.order = '0'; otmZone.style.order = '2';
+    mbItmLabel.style.textAlign = 'left'; mbOtmLabel.style.textAlign = 'right';
+  } else {
+    itmZone.style.order = '2'; otmZone.style.order = '0';
+    mbItmLabel.style.textAlign = 'right'; mbOtmLabel.style.textAlign = 'left';
+  }
+
+  // Spot display and moneyness text
+  document.getElementById('spot-moneyness').textContent = isAtm ? 'ATM' : isItm ? 'ITM' : 'OTM';
+  document.getElementById('spot-moneyness').style.color = isAtm ? 'var(--atm)' : isItm ? 'var(--itm)' : 'var(--otm)';
+
+  // ITM/OTM concept cards
+  document.getElementById('itm-desc').textContent = strat.itm.desc;
+  document.getElementById('itm-formula').textContent = strat.itm.formula;
+  document.getElementById('otm-desc').textContent = strat.otm.desc;
+  document.getElementById('otm-formula').textContent = strat.otm.formula;
+
+  // Highlight active moneyness card
+  ['itm-card', 'otm-card'].forEach(id => {
+    document.getElementById(id).style.opacity = '1';
+  });
+  if (isAtm) {
+    document.getElementById('itm-card').style.opacity = '0.5';
+    document.getElementById('otm-card').style.opacity = '0.5';
+  } else if (isItm) {
+    document.getElementById('itm-card').style.opacity = '1';
+    document.getElementById('otm-card').style.opacity = '0.4';
+  } else {
+    document.getElementById('otm-card').style.opacity = '1';
+    document.getElementById('itm-card').style.opacity = '0.4';
+  }
+
+  // Explainer
+  document.getElementById('exp-title').textContent = `Strategy: ${strat.title}`;
+  document.getElementById('exp-body').innerHTML = strat.explainer.body;
+  const kpContainer = document.getElementById('key-points');
+  kpContainer.innerHTML = strat.explainer.points.map(p =>
+    `<div class="key-point"><span class="kp-icon">${p.icon}</span><span>${p.text}</span></div>`
+  ).join('');
+}
+
+// Controls
+document.getElementById('strike-range').addEventListener('input', e => {
+  state.strike = +e.target.value;
+  document.getElementById('strike-display').textContent = `₹${state.strike}`;
+  render();
+});
+document.getElementById('premium-range').addEventListener('input', e => {
+  state.premium = +e.target.value;
+  document.getElementById('premium-display').textContent = `₹${state.premium}`;
+  render();
+});
+document.getElementById('spot-range').addEventListener('input', e => {
+  state.spot = +e.target.value;
+  document.getElementById('spot-display').textContent = `₹${state.spot}`;
+  render();
+});
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tab = btn.dataset.tab;
+    render();
+  });
+});
+
+// Interactive hover on chart
+const chartWrap = document.getElementById('chart-wrap');
+const tooltip = document.getElementById('tooltip');
+chartWrap.addEventListener('mousemove', e => {
+  const rect = chartWrap.getBoundingClientRect();
+  const svgEl = document.getElementById('payoff-svg');
+  const svgRect = svgEl.getBoundingClientRect();
+  const relX = (e.clientX - svgRect.left) / svgRect.width * SVG_W;
+  const { strike: K, premium: P, tab } = state;
+  const minPrice = Math.max(100, K - 200);
+  const maxPrice = K + 200;
+  if (relX < PAD.left || relX > PAD.left + PLOT_W) { tooltip.style.opacity = '0'; return; }
+  const hoverPrice = minPrice + ((relX - PAD.left) / PLOT_W) * (maxPrice - minPrice);
+  const hoverPnl = strategies[tab].payoff(hoverPrice, K, P);
+  const itmCond = strategies[tab].itmCondition(hoverPrice, K);
+  const isAtmH = Math.abs(hoverPrice - K) < 8;
+  const money = isAtmH ? 'ATM' : itmCond ? 'ITM' : 'OTM';
+  tooltip.innerHTML = `<span style="color:var(--muted)">Price: </span><span style="color:var(--text)">₹${Math.round(hoverPrice)}</span>&nbsp;&nbsp;` +
+    `<span style="color:var(--muted)">P&L: </span><span style="color:${hoverPnl >= 0 ? 'var(--profit)' : 'var(--loss)'}">${hoverPnl >= 0 ? '+' : ''}₹${Math.round(hoverPnl)}</span>&nbsp;&nbsp;` +
+    `<span style="color:${isAtmH ? 'var(--atm)' : itmCond ? 'var(--itm)' : 'var(--otm)'}">${money}</span>`;
+  const tx = e.clientX - rect.left + 12;
+  const ty = e.clientY - rect.top - 40;
+  tooltip.style.left = `${Math.min(tx, rect.width - 220)}px`;
+  tooltip.style.top = `${Math.max(8, ty)}px`;
+  tooltip.style.opacity = '1';
+});
+chartWrap.addEventListener('mouseleave', () => { tooltip.style.opacity = '0'; });
+
+// Init
+render();
+</script>
+</body>
+</html>
