@@ -196,7 +196,7 @@ Where:
 
 Selecting two points from forward bias region:
 
-V1 = 0.9 V.  
+V1 = 0.9 V.
 I1 = 1.5 × 10⁻⁴ A.
 
 V2 = 1.0 V.  
