@@ -100,8 +100,8 @@ Also, turns out lab work becomes a lot more interesting when you stop rushing to
 
 ## FUTURE UPDATES
 
-- Complete **Germanium diode analysis** (both bias conditions).
-- Add **Transistor simulations** (likely BJT first).
+- Complete **Germanium diode analysis** (both bias conditions). - COMPLETED!
+- Add **Transistor simulations** (likely BJT first). - UP NEXT
 - Include deeper comparisons between:
   - Silicon vs Germanium.
   - Diode vs Transistor behavior.
